@@ -10565,11 +10565,52 @@ function DbAbsenScreen({ user, setView }) {
 
   const { libur, status: statusLibur, tahunAda } = useHariLibur();
 
+  // PERIODE AKTIF (Des 2026): Data Absen hanya menampilkan tanggal yang
+  // masuk periode absensi aktif. Daftarnya sudah disimpan Dashboard di
+  // sessionStorage; kalau belum ada (mis. layar dibuka langsung), diambil
+  // sekali dari server. null = belum diketahui -> saringan periode dilewati
+  // (saringan "tidak di masa depan" tetap berlaku).
+  const [periodeAktifList, setPeriodeAktifList] = useState(() => {
+    try {
+      const raw = sessionStorage.getItem('app_periods_awal');
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (Array.isArray(p.periodsAktif) && p.periodsAktif.length) return p.periodsAktif;
+      }
+    } catch (e) { /* ignore */ }
+    return null;
+  });
+  useEffect(() => {
+    if (periodeAktifList) return;
+    let batal = false;
+    (async () => {
+      try {
+        const d = await (await fetchApi(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ action: 'get_absence_period' }) })).json();
+        if (batal || d.result !== 'success') return;
+        const aktif = Array.isArray(d.periodsAktif) ? d.periodsAktif : (d.period ? [d.period] : []);
+        if (aktif.length) setPeriodeAktifList(aktif);
+      } catch (e) { /* saringan periode dilewati */ }
+    })();
+    return () => { batal = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Lihat tandaiBelumAbsen(): hari ini yang masih 'A' tanpa scan bukan Alpa.
   // Harus didefinisikan sebelum pemakaian `list` pertama (opsi filter dll).
+  //
+  // Des 2026: tanggal yang BELUM TERJADI (sesudah hari ini, jam server)
+  // dan tanggal di luar periode aktif tidak ditampilkan sama sekali —
+  // dulu export mesin ikut membawa sisa hari periode sehingga muncul
+  // deretan "Belum Absen" / "Off" untuk hari yang belum datang.
   const list = useMemo(() => {
-    const hariIni = kunciHari(new Date());
-    return listMentah.map((it) => {
+    const hariIni = kunciHari(getServerNow());
+    const periodeValid = Array.isArray(periodeAktifList)
+      ? periodeAktifList.filter((p) => p && /^\d{4}-\d{2}-\d{2}/.test(String(p.mulai || '')) && /^\d{4}-\d{2}-\d{2}/.test(String(p.selesai || '')))
+      : [];
+    const dalamPeriode = (k) => periodeValid.length === 0
+      || periodeValid.some((p) => k >= String(p.mulai).slice(0, 10) && k <= String(p.selesai).slice(0, 10));
+    const hasil = [];
+    listMentah.forEach((it) => {
       let k = '';
       if (it && it.tanggalRaw && /^\d{4}-\d{2}-\d{2}$/.test(it.tanggalRaw)) {
         k = it.tanggalRaw;
@@ -10578,9 +10619,11 @@ function DbAbsenScreen({ user, setView }) {
         if (m) k = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
         else if (/^\d{4}-\d{2}-\d{2}$/.test(it.tanggal)) k = it.tanggal;
       }
-      return tandaiBelumAbsen(it, hariIni, k);
+      if (k && (k > hariIni || !dalamPeriode(k))) return;
+      hasil.push(tandaiBelumAbsen(it, hariIni, k));
     });
-  }, [listMentah]);
+    return hasil;
+  }, [listMentah, periodeAktifList]);
 
 
   const pilihHari = (k) => {
