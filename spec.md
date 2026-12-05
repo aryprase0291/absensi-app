@@ -84,3 +84,22 @@ Build frontend (`react-scripts build`) berhasil.
    lewat SQL Editor.
 2. Edge Function `master-role` di-deploy ulang (versi 5).
 3. Frontend ikut build Vercel dari `main`.
+
+---
+
+# Spesifikasi: Periode Impor AutoAbsen Mulai Tanggal 20 (5 Des 2026)
+
+## Aturan
+- Periode impor berjalan = tanggal **20** s/d tanggal **19** bulan berikutnya
+  (dulu 21 s/d 20). Contoh pada 5 Des 2026: periode berjalan 20/11–05/12,
+  periode lalu 20/10–19/11.
+- Berlaku untuk semua yang memakai `PeriodeBerjalan` di `autoabsen/umum.ps1`:
+  tombol `/impor` dan `/btr` di Telegram (Periode berjalan / Periode lalu),
+  serta rentang bawaan `jalankan.ps1` dan `impor_btr.ps1` bila tanpa tanggal.
+- `otomasi_att.ps1` (Kalkulasi di Att) memakai awal periode yang sama (tgl 20)
+  supaya tanggal 20 ikut dihitung sebelum diimpor.
+- Periode absensi di aplikasi web (tabel/menu Periode) **tidak** diubah.
+
+## Deploy
+Setelah merge ke `main`, kirim `/perbarui` di grup Monitor absen lalu tekan
+**Terapkan**; bot menyala ulang sendiri karena `umum.ps1` berubah.

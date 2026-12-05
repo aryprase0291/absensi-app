@@ -159,7 +159,7 @@ $Menunggu = @{}   # "chat|user" -> @{ tugas; batas } untuk input tanggal manual
 function MintaTanggal([string]$chat, [string]$uid, [string]$tugas) {
     $Menunggu["$chat|$uid"] = @{ tugas = $tugas; batas = (Get-Date).AddMinutes(5) }
     $isi = @{ chat_id = $chat; parse_mode = 'HTML'
-              text = ("📅 Ketik rentang tanggal untuk <b>{0}</b> (balas pesan ini, maks 5 menit):`n<code>21/09/2026 - 20/10/2026</code>  ·  <code>01/10 10/10</code>  ·  satu tanggal <code>15/10</code>" -f $tugas)
+              text = ("📅 Ketik rentang tanggal untuk <b>{0}</b> (balas pesan ini, maks 5 menit):`n<code>20/09/2026 - 19/10/2026</code>  ·  <code>01/10 10/10</code>  ·  satu tanggal <code>15/10</code>" -f $tugas)
               reply_markup = @{ force_reply = $true; selective = $true; input_field_placeholder = 'dd/mm/yyyy dd/mm/yyyy' } }
     [void](TelegramApi 'sendMessage' $isi)
 }
@@ -168,7 +168,7 @@ function TerimaTanggal([string]$chat, [string]$tugas, [string]$teks) {
     # "21/09 s/d 20/10", "2026-09-21 2026-10-20", atau satu tanggal.
     $pola = '\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/.\-]\d{1,2}(?:[/.\-]\d{4})?'
     $tgl = @([regex]::Matches($teks, $pola) | ForEach-Object { $_.Value })
-    if ($tgl.Count -eq 0) { throw 'Tanggal tidak ditemukan. Contoh: 21/09/2026 - 20/10/2026' }
+    if ($tgl.Count -eq 0) { throw 'Tanggal tidak ditemukan. Contoh: 20/09/2026 - 19/10/2026' }
     $a = (ParseTanggal $tgl[0]).Date
     $b = if ($tgl.Count -ge 2) { (ParseTanggal $tgl[1]).Date } else { $a }
     $catatan = ''
@@ -303,7 +303,7 @@ function BantuanGrupLain([string]$chat, $k) {
         $l += '/btr — impor scan <b>BTR-HARIAN</b> &amp; <b>BTR</b> ke web Daily_Bromo_Bwi'
         $l += '     pilih rentang tanggal → <b>Impor sekarang</b> atau <b>Download mesin BTR dulu + impor</b>'
         $l += ('     mesin yang ditarik: ' + (Html (@((KonfigBtr).mesin) -join ', ')))
-        $l += '     contoh langsung: <code>/btr 21/09 20/10</code>'
+        $l += '     contoh langsung: <code>/btr 20/09 19/10</code>'
     }
     foreach ($p in @($g.perintah | Where-Object { $_ -ne 'btr' })) { $l += ('/{0}' -f $p) }
     $l += '/id — lihat ID Telegram Anda'
