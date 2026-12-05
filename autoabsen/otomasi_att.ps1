@@ -294,7 +294,7 @@ try {
     if ($Sampai) { $tAkhir = [datetime]::ParseExact($Sampai, 'yyyy-MM-dd', $null) } else { $tAkhir = $hariIni }
     if ($Dari) { $tAwal = [datetime]::ParseExact($Dari, 'yyyy-MM-dd', $null) }
     else {
-        # periode impor 20 s/d 19 (sama dengan PeriodeBerjalan di umum.ps1)
+        # periode impor mulai tgl 20 (sama dengan PeriodeBerjalan di umum.ps1)
         if ($tAkhir.Day -ge 20) { $tAwal = Get-Date -Year $tAkhir.Year -Month $tAkhir.Month -Day 20 }
         else { $b = $tAkhir.AddMonths(-1); $tAwal = Get-Date -Year $b.Year -Month $b.Month -Day 20 }
         $tAwal = $tAwal.Date
