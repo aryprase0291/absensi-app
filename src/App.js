@@ -8556,7 +8556,7 @@ function AdminPanel({ user, setView, masterData, setMasterData }) {
         { view: 'analysis', label: 'Analisa data', ikon: ChartColumn, pusat: true },
         { tab: 'master', label: 'Master data', ikon: Database, pusat: true },
         { tab: 'import_db', label: 'Import data mesin absen', ikon: FileUp, pusat: true },
-        { tab: 'bebas_absen', label: 'Bebas absen & karyawan harian', ikon: UserCheck, pusat: true },
+        { tab: 'bebas_absen', label: 'Kategori bebas absen', ikon: UserCheck, pusat: true },
         { tab: 'geomaster', label: 'Master lokasi geofence', ikon: MapPin, pusat: true },
         { tab: 'geofence', label: 'Akses absen & geofence', ikon: LocateFixed, pusat: true },
         { tab: 'period', label: 'Periode absensi', ikon: CalendarRange, pusat: true },
@@ -8655,7 +8655,7 @@ function AdminPanel({ user, setView, masterData, setMasterData }) {
           case 'board': return 'Board Absensi';
           case 'perangkat': return 'Perangkat & Sesi Login';
           case 'wajah': return 'Wajah Karyawan';
-          case 'bebas_absen': return 'Bebas Absen Mesin & Karyawan Harian';
+          case 'bebas_absen': return 'Kategori Bebas Absen';
           default: return 'Admin Panel';
       }
   };
