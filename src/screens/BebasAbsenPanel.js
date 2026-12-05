@@ -24,13 +24,13 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, SCRIPT_URL } from '../config/constants
 // Dua kategori bebas absen. `jenis` ikut di state form.
 const JENIS = {
   nf: {
-    simbol: 'NF', judul: 'Karyawan bebas absen mesin', kolomHari: 'Hari NF', ikon: UserCheck, warnaIkon: 'text-violet-600',
+    simbol: 'NF', judul: 'Karyawan bebas absen mesin', pilihan: 'Bebas absen mesin', ringkas: 'Hari kerja tanpa scan = NF (masuk)', kolomHari: 'Hari NF', ikon: UserCheck, warnaIkon: 'text-violet-600',
     lencana: 'border-violet-200 bg-violet-50 text-violet-700', aksiSimpan: 'simpan_bebas', aksiHapus: 'hapus_bebas', kunciData: 'bebas',
     kunciHari: 'hariNf', kunciMuatan: 'bebas', ketBawaan: 'Tidak absen mesin, dihitung masuk hari kerja',
     judulForm: 'Tambah karyawan bebas absen', judulUbah: 'Ubah karyawan bebas absen mesin', asal: 'A (Alpa)',
   },
   sabtu: {
-    simbol: 'O', judul: 'Karyawan bebas absen hari Sabtu', kolomHari: 'Sabtu jadi O', ikon: CalendarOff, warnaIkon: 'text-amber-600',
+    simbol: 'O', judul: 'Karyawan bebas absen hari Sabtu', pilihan: 'Bebas absen hari Sabtu', ringkas: 'Sabtu tanpa scan = O (Off)', kolomHari: 'Sabtu jadi O', ikon: CalendarOff, warnaIkon: 'text-amber-600',
     lencana: 'border-amber-200 bg-amber-50 text-amber-700', aksiSimpan: 'simpan_sabtu', aksiHapus: 'hapus_sabtu', kunciData: 'sabtu',
     kunciHari: 'hariSabtu', kunciMuatan: 'sabtu', ketBawaan: 'Tidak wajib absen hari Sabtu, Sabtu tanpa scan = Off',
     judulForm: 'Tambah karyawan bebas absen Sabtu', judulUbah: 'Ubah karyawan bebas absen Sabtu', asal: 'A (Alpa) lagi',
@@ -46,6 +46,7 @@ export default function BebasAbsenPanel({ user, fetchApi }) {
   const [pesan, setPesan] = useState(null);
   const [form, setForm] = useState(null);
   const [cari, setCari] = useState('');
+  const [kategori, setKategori] = useState('nf');
   const [menyimpan, setMenyimpan] = useState(false);
   const [formHarian, setFormHarian] = useState(null);
   const [cariHarian, setCariHarian] = useState('');
@@ -179,6 +180,29 @@ export default function BebasAbsenPanel({ user, fetchApi }) {
     const hari = (data && data[J.kunciHari]) || {};
     return (
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="border-b border-slate-100 bg-slate-50/60 px-4 py-3">
+          <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Pilih kategori</div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {Object.keys(JENIS).map((kunci) => {
+              const K = JENIS[kunci];
+              const IkonK = K.ikon;
+              const jumlah = ((data && data[K.kunciData]) || []).length;
+              const dipilih = kunci === jenis;
+              return (
+                <button key={kunci} type="button" onClick={() => setKategori(kunci)} aria-pressed={dipilih}
+                  className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition ${dipilih ? 'border-slate-900 bg-white shadow-sm ring-1 ring-slate-900' : 'border-slate-200 bg-white/70 hover:border-slate-300 hover:bg-white'}`}>
+                  <IkonK className={`h-5 w-5 shrink-0 ${K.warnaIkon}`} strokeWidth={1.75} />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[13px] font-semibold text-slate-800">{K.pilihan}</div>
+                    <div className="text-[11px] text-slate-500">{K.ringkas}</div>
+                  </div>
+                  <span className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold ${K.lencana}`}>{K.simbol}</span>
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500">{jumlah}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
           <div className="flex items-center gap-2">
             <Ikon className={`h-[18px] w-[18px] ${J.warnaIkon}`} strokeWidth={1.75} />
@@ -264,13 +288,18 @@ export default function BebasAbsenPanel({ user, fetchApi }) {
       <div className="flex gap-3 rounded-2xl border border-sky-200 bg-sky-50 p-4 text-[12.5px] leading-relaxed text-sky-900">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
         <div>
-          Karyawan di daftar ini <b>tidak wajib absen mesin</b>. Setiap <b>hari kerja</b> yang di mesin tertulis Alpa tanpa scan
-          otomatis menjadi <b className="rounded bg-white px-1">NF</b> dan <b>dihitung masuk</b> — termasuk untuk impor data mesin berikutnya.
-          Hari Off, Cuti, Sakit, Ijin, Dinas Luar, dan hari dengan scan tidak diubah.
-          <div className="mt-1.5">
-            Karyawan di daftar <b>bebas absen hari Sabtu</b> tidak wajib absen di hari Sabtu. Sabtu yang di mesin tidak ada scan (Alpa)
-            otomatis menjadi <b className="rounded bg-white px-1">O</b> (Off) — juga untuk impor berikutnya. Sabtu dengan scan, Cuti, Sakit, Ijin, dan Dinas Luar tidak diubah.
-          </div>
+          {kategori === 'sabtu' ? (
+            <>
+              Karyawan di daftar <b>bebas absen hari Sabtu</b> tidak wajib absen di hari Sabtu. Sabtu yang di mesin tidak ada scan (Alpa)
+              otomatis menjadi <b className="rounded bg-white px-1">O</b> (Off) — juga untuk impor data mesin berikutnya. Sabtu dengan scan, Cuti, Sakit, Ijin, Dinas Luar, dan hari selain Sabtu tidak diubah.
+            </>
+          ) : (
+            <>
+              Karyawan di daftar <b>bebas absen mesin</b> tidak wajib absen mesin. Setiap <b>hari kerja</b> yang di mesin tertulis Alpa tanpa scan
+              otomatis menjadi <b className="rounded bg-white px-1">NF</b> dan <b>dihitung masuk</b> — termasuk untuk impor data mesin berikutnya.
+              Hari Off, Cuti, Sakit, Ijin, Dinas Luar, dan hari dengan scan tidak diubah.
+            </>
+          )}
         </div>
       </div>
 
@@ -282,15 +311,13 @@ export default function BebasAbsenPanel({ user, fetchApi }) {
         </div>
       )}
 
-      {tabelBebas('nf', bebas)}
-
-      {data && data.sabtuBelumSiap && (
+      {kategori === 'sabtu' && data && data.sabtuBelumSiap && (
         <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-800">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>Daftar bebas absen hari Sabtu belum aktif di database (migrasi <code>20261205120000_bebas_sabtu.sql</code> belum dijalankan).</span>
         </div>
       )}
-      {tabelBebas('sabtu', sabtu)}
+      {tabelBebas(kategori, kategori === 'sabtu' ? sabtu : bebas)}
 
       {/* KARYAWAN HARIAN */}
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -392,6 +419,22 @@ export default function BebasAbsenPanel({ user, fetchApi }) {
               <button type="button" onClick={() => setForm(null)}><X className="h-5 w-5 text-slate-400" /></button>
             </div>
             <div className="space-y-3.5 text-[13px]">
+              {form.baru && (
+                <label className="block">
+                  <span className="text-[12px] font-medium text-slate-600">Kategori</span>
+                  <select value={form.jenis || 'nf'} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
+                    onChange={(e) => {
+                      const jenisBaru = e.target.value;
+                      const ketLama = JENIS[form.jenis || 'nf'].ketBawaan;
+                      setForm({ ...form, jenis: jenisBaru, keterangan: (!form.keterangan || form.keterangan === ketLama) ? JENIS[jenisBaru].ketBawaan : form.keterangan });
+                      setKategori(jenisBaru);
+                    }}>
+                    {Object.keys(JENIS).map((kunci) => (
+                      <option key={kunci} value={kunci} disabled={kunci === 'sabtu' && data && data.sabtuBelumSiap}>{JENIS[kunci].pilihan} ({JENIS[kunci].simbol})</option>
+                    ))}
+                  </select>
+                </label>
+              )}
               {form.baru && (
                 <div className="relative">
                   <span className="text-[12px] font-medium text-slate-600">Cari karyawan</span>

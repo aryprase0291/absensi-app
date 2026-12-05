@@ -38,7 +38,7 @@ export const KATALOG_MENU = [
   ] },
   { no: 3, grup: 'Data Absensi', ikon: '🗂️', item: [
     { k: 'import_db', l: 'Import data mesin', d: 'Unggah file mesin fingerprint ke dbabsen', chip: 'Import', global: true },
-    { k: 'bebas_absen', l: 'Bebas absen & harian', d: 'Karyawan tanpa scan mesin / karyawan harian', pusatSaja: true },
+    { k: 'bebas_absen', l: 'Kategori bebas absen', d: 'Bebas absen mesin, bebas absen Sabtu, karyawan harian', pusatSaja: true },
     { k: 'period', l: 'Periode absensi', d: 'Rentang tanggal periode gaji / absen', global: true },
     { k: 'board', l: 'Board absensi', d: 'Tampilan BOARD_ABSENSI_2026' },
     { k: 'analysis', l: 'Analisa data', d: 'Grafik & analisa kehadiran', global: true },
