@@ -87,12 +87,13 @@ Build frontend (`react-scripts build`) berhasil.
 
 ---
 
-# Spesifikasi: Periode Impor AutoAbsen Mulai Tanggal 20 (5 Des 2026)
+# Spesifikasi: Periode Impor AutoAbsen Tanggal 20 s/d 20 (5 Des 2026)
 
 ## Aturan
-- Periode impor berjalan = tanggal **20** s/d tanggal **19** bulan berikutnya
+- Periode impor per bulan = tanggal **20** s/d tanggal **20** bulan berikutnya
   (dulu 21 s/d 20). Contoh pada 5 Des 2026: periode berjalan 20/11–05/12,
-  periode lalu 20/10–19/11.
+  periode lalu 20/10–20/11. Tanggal 20 ikut di dua periode (akhir periode lalu
+  dan awal periode berjalan); impor mode tambah+perbarui tidak menggandakan baris.
 - Berlaku untuk semua yang memakai `PeriodeBerjalan` di `autoabsen/umum.ps1`:
   tombol `/impor` dan `/btr` di Telegram (Periode berjalan / Periode lalu),
   serta rentang bawaan `jalankan.ps1` dan `impor_btr.ps1` bila tanpa tanggal.

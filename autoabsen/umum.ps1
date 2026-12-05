@@ -265,7 +265,8 @@ function BacaHasil([string]$nama) {
     return $null
 }
 
-# Periode impor: tgl 20 s/d tgl 19 bulan berikutnya (sejak 5 Des 2026; dulu 21 s/d 20).
+# Periode impor: tgl 20 s/d tgl 20 bulan berikutnya (sejak 5 Des 2026; dulu 21 s/d 20).
+# Awal periode berjalan = tgl 20; "Periode lalu" di bot berakhir tepat tgl 20 juga.
 function PeriodeBerjalan([datetime]$hari) {
     if ($hari.Day -ge 20) { $a = Get-Date -Year $hari.Year -Month $hari.Month -Day 20 }
     else { $b = $hari.AddMonths(-1); $a = Get-Date -Year $b.Year -Month $b.Month -Day 20 }
