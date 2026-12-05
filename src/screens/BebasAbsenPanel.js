@@ -10,13 +10,33 @@
 // Function `master-role` (aksi bebas_semua / simpan_bebas / hapus_bebas).
 // Penerapan ke db_absen dilakukan database (trigger + terapkan_bebas_absen),
 // termasuk untuk impor data mesin berikutnya.
+//
+// Kategori kedua (5 Des 2026): karyawan bebas absen HARI SABTU — Sabtu
+// tanpa scan yang oleh mesin ditandai Alpa menjadi O (Off). Tabel
+// karyawan_bebas_sabtu, aksi simpan_sabtu / hapus_sabtu, fungsi database
+// terapkan_bebas_sabtu.
 // =====================================================================
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { UserCheck, Plus, Pencil, Trash2, Loader2, RefreshCcw, AlertTriangle, CheckCircle2, X, Info, Search, CalendarCheck } from 'lucide-react';
+import { UserCheck, CalendarOff, Plus, Pencil, Trash2, Loader2, RefreshCcw, AlertTriangle, CheckCircle2, X, Info, Search, CalendarCheck } from 'lucide-react';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, SCRIPT_URL } from '../config/constants';
 
-const kosong = () => ({ payroll: '', nama: '', mulai: '', selesai: '', keterangan: 'Tidak absen mesin, dihitung masuk hari kerja', aktif: true, baru: true });
+// Dua kategori bebas absen. `jenis` ikut di state form.
+const JENIS = {
+  nf: {
+    simbol: 'NF', judul: 'Karyawan bebas absen mesin', kolomHari: 'Hari NF', ikon: UserCheck, warnaIkon: 'text-violet-600',
+    lencana: 'border-violet-200 bg-violet-50 text-violet-700', aksiSimpan: 'simpan_bebas', aksiHapus: 'hapus_bebas', kunciData: 'bebas',
+    kunciHari: 'hariNf', kunciMuatan: 'bebas', ketBawaan: 'Tidak absen mesin, dihitung masuk hari kerja',
+    judulForm: 'Tambah karyawan bebas absen', judulUbah: 'Ubah karyawan bebas absen mesin', asal: 'A (Alpa)',
+  },
+  sabtu: {
+    simbol: 'O', judul: 'Karyawan bebas absen hari Sabtu', kolomHari: 'Sabtu jadi O', ikon: CalendarOff, warnaIkon: 'text-amber-600',
+    lencana: 'border-amber-200 bg-amber-50 text-amber-700', aksiSimpan: 'simpan_sabtu', aksiHapus: 'hapus_sabtu', kunciData: 'sabtu',
+    kunciHari: 'hariSabtu', kunciMuatan: 'sabtu', ketBawaan: 'Tidak wajib absen hari Sabtu, Sabtu tanpa scan = Off',
+    judulForm: 'Tambah karyawan bebas absen Sabtu', judulUbah: 'Ubah karyawan bebas absen Sabtu', asal: 'A (Alpa) lagi',
+  },
+};
+const kosong = (jenis = 'nf') => ({ jenis, payroll: '', nama: '', mulai: '', selesai: '', keterangan: JENIS[jenis].ketBawaan, aktif: true, baru: true });
 const tampilTgl = (t) => (t ? String(t).split('-').reverse().join('/') : '');
 
 export default function BebasAbsenPanel({ user, fetchApi }) {
@@ -62,9 +82,9 @@ export default function BebasAbsenPanel({ user, fetchApi }) {
     } catch (e) { return false; }
   }, [fetchApi]);
 
-  const selesai = async (teks, hasil) => {
+  const selesai = async (teks, hasil, jenis = 'nf') => {
     const ok = await segarkanRekap();
-    const rinci = hasil ? ` (${hasil.diganti || 0} hari diubah ke NF, ${hasil.dikembalikan || 0} hari dikembalikan ke A)` : '';
+    const rinci = hasil ? ` (${hasil.diganti || 0} hari diubah ke ${JENIS[jenis].simbol}, ${hasil.dikembalikan || 0} hari dikembalikan ke A)` : '';
     setPesan({ jenis: 'ok', teks: teks + rinci + (ok ? '. Rekap dihitung ulang.' : '. Rekap ikut diperbarui saat dibuka berikutnya.') });
     await muat();
   };
@@ -73,19 +93,22 @@ export default function BebasAbsenPanel({ user, fetchApi }) {
     e.preventDefault();
     setMenyimpan(true); setPesan(null);
     try {
-      const j = await panggil({ aksi: 'simpan_bebas', bebas: form });
+      const J = JENIS[form.jenis || 'nf'];
+      const { jenis, baru, ...isi } = form;
+      const j = await panggil({ aksi: J.aksiSimpan, [J.kunciMuatan]: isi });
       setForm(null);
-      await selesai(`${form.nama || form.payroll} tersimpan`, j.terapkan);
+      await selesai(`${form.nama || form.payroll} tersimpan`, j.terapkan, form.jenis || 'nf');
     } catch (err) { setPesan({ jenis: 'galat', teks: err.message }); }
     finally { setMenyimpan(false); }
   };
 
-  const hapus = async (b) => {
-    if (!window.confirm(`Keluarkan ${b.nama || b.payroll} dari daftar bebas absen? Hari NF-nya akan kembali menjadi A (Alpa).`)) return;
+  const hapus = async (b, jenis = 'nf') => {
+    const J = JENIS[jenis];
+    if (!window.confirm(`Keluarkan ${b.nama || b.payroll} dari daftar "${J.judul}"? Hari ${J.simbol} buatan daftar ini akan kembali menjadi ${J.asal}.`)) return;
     setPesan(null);
     try {
-      const j = await panggil({ aksi: 'hapus_bebas', payroll: b.payroll });
-      await selesai(`${b.nama || b.payroll} dikeluarkan`, j.terapkan);
+      const j = await panggil({ aksi: J.aksiHapus, payroll: b.payroll });
+      await selesai(`${b.nama || b.payroll} dikeluarkan`, j.terapkan, jenis);
     } catch (err) { setPesan({ jenis: 'galat', teks: err.message }); }
   };
 
@@ -124,9 +147,9 @@ export default function BebasAbsenPanel({ user, fetchApi }) {
   };
 
   const bebas = useMemo(() => (data && data.bebas) || [], [data]);
+  const sabtu = useMemo(() => (data && data.sabtu) || [], [data]);
   const harian = useMemo(() => (data && data.harian) || [], [data]);
   const karyawan = useMemo(() => (data && data.karyawan) || [], [data]);
-  const hariNf = (data && data.hariNf) || {};
   const petaKaryawan = useMemo(() => {
     const m = {};
     karyawan.forEach((k) => { if (k.no_payroll) m[String(k.no_payroll).toUpperCase()] = k; });
@@ -136,10 +159,11 @@ export default function BebasAbsenPanel({ user, fetchApi }) {
   const saran = useMemo(() => {
     const q = cari.trim().toLowerCase();
     if (!q || !form || !form.baru) return [];
-    const sudah = new Set(bebas.map((b) => String(b.payroll).toUpperCase()));
+    const daftarIni = form.jenis === 'sabtu' ? sabtu : bebas;
+    const sudah = new Set(daftarIni.map((b) => String(b.payroll).toUpperCase()));
     return karyawan.filter((k) => k.no_payroll && !sudah.has(String(k.no_payroll).toUpperCase())
       && (String(k.nama || '').toLowerCase().includes(q) || String(k.no_payroll).toLowerCase().includes(q))).slice(0, 8);
-  }, [cari, karyawan, bebas, form]);
+  }, [cari, karyawan, bebas, sabtu, form]);
 
   const saranHarian = (() => {
     const q = cariHarian.trim().toLowerCase();
@@ -148,6 +172,79 @@ export default function BebasAbsenPanel({ user, fetchApi }) {
     return karyawan.filter((k) => k.no_payroll && !sudah.has(String(k.no_payroll).toUpperCase())
       && (String(k.nama || '').toLowerCase().includes(q) || String(k.no_payroll).toLowerCase().includes(q))).slice(0, 8);
   })();
+
+  const tabelBebas = (jenis, daftar) => {
+    const J = JENIS[jenis];
+    const Ikon = J.ikon;
+    const hari = (data && data[J.kunciHari]) || {};
+    return (
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+          <div className="flex items-center gap-2">
+            <Ikon className={`h-[18px] w-[18px] ${J.warnaIkon}`} strokeWidth={1.75} />
+            <h3 className="text-[14px] font-semibold text-slate-900">{J.judul}</h3>
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500">{daftar.length}</span>
+          </div>
+          <div className="flex gap-2">
+            <button onClick={muat} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-600 hover:bg-slate-50">
+              <RefreshCcw className={`h-3.5 w-3.5 ${memuat ? 'animate-spin' : ''}`} /> Muat ulang
+            </button>
+            <button onClick={() => { setForm(kosong(jenis)); setCari(''); }} disabled={jenis === 'sabtu' && data && data.sabtuBelumSiap}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50">
+              <Plus className="h-3.5 w-3.5" /> Tambah karyawan
+            </button>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-[12.5px]">
+            <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+              <tr>
+                <th className="px-4 py-2 text-left font-medium">Karyawan</th>
+                <th className="px-3 py-2 text-left font-medium">Berlaku</th>
+                <th className="px-3 py-2 text-center font-medium">Simbol</th>
+                <th className="px-3 py-2 text-right font-medium">{J.kolomHari}</th>
+                <th className="px-3 py-2" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {daftar.length === 0 && (
+                <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-400">Belum ada karyawan.</td></tr>
+              )}
+              {daftar.map((b) => {
+                const k = petaKaryawan[String(b.payroll).toUpperCase()];
+                return (
+                  <tr key={b.payroll} className={b.aktif ? '' : 'opacity-50'}>
+                    <td className="px-4 py-2.5">
+                      <div className="font-medium text-slate-800">{b.nama || (k && k.nama) || '-'}</div>
+                      <div className="mt-0.5 text-[11px] text-slate-500">
+                        <code className="rounded bg-slate-100 px-1">{b.payroll}</code>
+                        {k && <> · {k.divisi || '-'} · {k.lokasi || '-'}</>}
+                        {!k && <span className="ml-1 text-amber-600">payroll tidak ada di data karyawan</span>}
+                        {!b.aktif && <span className="ml-1 rounded bg-rose-100 px-1.5 text-[10px] text-rose-700">nonaktif</span>}
+                      </div>
+                      {b.keterangan && <div className="mt-0.5 text-[11px] text-slate-400">{b.keterangan}</div>}
+                    </td>
+                    <td className="px-3 py-2.5 text-slate-600">
+                      {b.mulai || b.selesai ? `${b.mulai ? tampilTgl(b.mulai) : 'awal'} – ${b.selesai ? tampilTgl(b.selesai) : 'seterusnya'}` : 'Seterusnya'}
+                    </td>
+                    <td className="px-3 py-2.5 text-center"><span className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold ${J.lencana}`}>{J.simbol}</span></td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{hari[String(b.payroll).toUpperCase()] || 0}</td>
+                    <td className="px-3 py-2.5 text-right">
+                      <div className="inline-flex gap-1">
+                        <button onClick={() => setForm({ ...b, jenis, mulai: b.mulai || '', selesai: b.selesai || '' })} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100" title="Ubah"><Pencil className="h-3.5 w-3.5" /></button>
+                        <button onClick={() => hapus(b, jenis)} className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50" title="Keluarkan"><Trash2 className="h-3.5 w-3.5" /></button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    );
+  };
 
   if (memuat && !data) {
     return <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Memuat daftar…</div>;
@@ -170,6 +267,10 @@ export default function BebasAbsenPanel({ user, fetchApi }) {
           Karyawan di daftar ini <b>tidak wajib absen mesin</b>. Setiap <b>hari kerja</b> yang di mesin tertulis Alpa tanpa scan
           otomatis menjadi <b className="rounded bg-white px-1">NF</b> dan <b>dihitung masuk</b> — termasuk untuk impor data mesin berikutnya.
           Hari Off, Cuti, Sakit, Ijin, Dinas Luar, dan hari dengan scan tidak diubah.
+          <div className="mt-1.5">
+            Karyawan di daftar <b>bebas absen hari Sabtu</b> tidak wajib absen di hari Sabtu. Sabtu yang di mesin tidak ada scan (Alpa)
+            otomatis menjadi <b className="rounded bg-white px-1">O</b> (Off) — juga untuk impor berikutnya. Sabtu dengan scan, Cuti, Sakit, Ijin, dan Dinas Luar tidak diubah.
+          </div>
         </div>
       </div>
 
@@ -181,70 +282,15 @@ export default function BebasAbsenPanel({ user, fetchApi }) {
         </div>
       )}
 
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
-          <div className="flex items-center gap-2">
-            <UserCheck className="h-[18px] w-[18px] text-violet-600" strokeWidth={1.75} />
-            <h3 className="text-[14px] font-semibold text-slate-900">Karyawan bebas absen mesin</h3>
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500">{bebas.length}</span>
-          </div>
-          <div className="flex gap-2">
-            <button onClick={muat} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-600 hover:bg-slate-50">
-              <RefreshCcw className={`h-3.5 w-3.5 ${memuat ? 'animate-spin' : ''}`} /> Muat ulang
-            </button>
-            <button onClick={() => { setForm(kosong()); setCari(''); }} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800">
-              <Plus className="h-3.5 w-3.5" /> Tambah karyawan
-            </button>
-          </div>
-        </div>
+      {tabelBebas('nf', bebas)}
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-[12.5px]">
-            <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
-              <tr>
-                <th className="px-4 py-2 text-left font-medium">Karyawan</th>
-                <th className="px-3 py-2 text-left font-medium">Berlaku</th>
-                <th className="px-3 py-2 text-center font-medium">Simbol</th>
-                <th className="px-3 py-2 text-right font-medium">Hari NF</th>
-                <th className="px-3 py-2" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {bebas.length === 0 && (
-                <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-400">Belum ada karyawan.</td></tr>
-              )}
-              {bebas.map((b) => {
-                const k = petaKaryawan[String(b.payroll).toUpperCase()];
-                return (
-                  <tr key={b.payroll} className={b.aktif ? '' : 'opacity-50'}>
-                    <td className="px-4 py-2.5">
-                      <div className="font-medium text-slate-800">{b.nama || (k && k.nama) || '-'}</div>
-                      <div className="mt-0.5 text-[11px] text-slate-500">
-                        <code className="rounded bg-slate-100 px-1">{b.payroll}</code>
-                        {k && <> · {k.divisi || '-'} · {k.lokasi || '-'}</>}
-                        {!k && <span className="ml-1 text-amber-600">payroll tidak ada di data karyawan</span>}
-                        {!b.aktif && <span className="ml-1 rounded bg-rose-100 px-1.5 text-[10px] text-rose-700">nonaktif</span>}
-                      </div>
-                      {b.keterangan && <div className="mt-0.5 text-[11px] text-slate-400">{b.keterangan}</div>}
-                    </td>
-                    <td className="px-3 py-2.5 text-slate-600">
-                      {b.mulai || b.selesai ? `${b.mulai ? tampilTgl(b.mulai) : 'awal'} – ${b.selesai ? tampilTgl(b.selesai) : 'seterusnya'}` : 'Seterusnya'}
-                    </td>
-                    <td className="px-3 py-2.5 text-center"><span className="rounded border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[11px] font-semibold text-violet-700">NF</span></td>
-                    <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{hariNf[String(b.payroll).toUpperCase()] || 0}</td>
-                    <td className="px-3 py-2.5 text-right">
-                      <div className="inline-flex gap-1">
-                        <button onClick={() => setForm({ ...b, mulai: b.mulai || '', selesai: b.selesai || '' })} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100" title="Ubah"><Pencil className="h-3.5 w-3.5" /></button>
-                        <button onClick={() => hapus(b)} className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50" title="Keluarkan"><Trash2 className="h-3.5 w-3.5" /></button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+      {data && data.sabtuBelumSiap && (
+        <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-800">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>Daftar bebas absen hari Sabtu belum aktif di database (migrasi <code>20261205120000_bebas_sabtu.sql</code> belum dijalankan).</span>
         </div>
-      </section>
+      )}
+      {tabelBebas('sabtu', sabtu)}
 
       {/* KARYAWAN HARIAN */}
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -342,7 +388,7 @@ export default function BebasAbsenPanel({ user, fetchApi }) {
         <div className="fixed inset-0 z-[90] flex items-end justify-center bg-slate-900/40 p-0 sm:items-center sm:p-4" onClick={() => !menyimpan && setForm(null)}>
           <form onSubmit={simpan} onClick={(e) => e.stopPropagation()} className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl">
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-[15px] font-semibold text-slate-900">{form.baru ? 'Tambah karyawan bebas absen' : 'Ubah'}</h3>
+              <h3 className="text-[15px] font-semibold text-slate-900">{form.baru ? JENIS[form.jenis || 'nf'].judulForm : JENIS[form.jenis || 'nf'].judulUbah}</h3>
               <button type="button" onClick={() => setForm(null)}><X className="h-5 w-5 text-slate-400" /></button>
             </div>
             <div className="space-y-3.5 text-[13px]">
