@@ -8,7 +8,7 @@
 #  Langkah:
 #   1. Cari jendela "Kalkulasi Kehadiran" (TfAttCalc); kalau belum terbuka,
 #      klik tombol toolbar "Laporan" di jendela utama Att.
-#   2. Isi rentang tanggal: awal periode (tgl 21) s/d hari ini.
+#   2. Isi rentang tanggal: awal periode (tgl 20) s/d hari ini.
 #   3. Klik "Kalkulasi", tunggu sampai Att selesai.
 #   4. Klik "Ekspor data", isi nama file di dialog Save As, klik Save.
 #   5. Cek file: rentang tanggal di file HARUS sama dengan yang diminta,
@@ -19,7 +19,7 @@
 param(
     [switch]$TanpaImpor,
     [ValidateSet('upsert','periode','replace')] [string]$Mode = 'upsert',
-    [string]$Dari = '',      # yyyy-MM-dd, kosong = awal periode berjalan (tgl 21)
+    [string]$Dari = '',      # yyyy-MM-dd, kosong = awal periode berjalan (tgl 20)
     [string]$Sampai = ''     # yyyy-MM-dd, kosong = hari ini
 )
 $ErrorActionPreference = 'Stop'
@@ -294,9 +294,9 @@ try {
     if ($Sampai) { $tAkhir = [datetime]::ParseExact($Sampai, 'yyyy-MM-dd', $null) } else { $tAkhir = $hariIni }
     if ($Dari) { $tAwal = [datetime]::ParseExact($Dari, 'yyyy-MM-dd', $null) }
     else {
-        # periode gaji 21 s/d 20
-        if ($tAkhir.Day -ge 21) { $tAwal = Get-Date -Year $tAkhir.Year -Month $tAkhir.Month -Day 21 }
-        else { $b = $tAkhir.AddMonths(-1); $tAwal = Get-Date -Year $b.Year -Month $b.Month -Day 21 }
+        # periode impor 20 s/d 19 (sama dengan PeriodeBerjalan di umum.ps1)
+        if ($tAkhir.Day -ge 20) { $tAwal = Get-Date -Year $tAkhir.Year -Month $tAkhir.Month -Day 20 }
+        else { $b = $tAkhir.AddMonths(-1); $tAwal = Get-Date -Year $b.Year -Month $b.Month -Day 20 }
         $tAwal = $tAwal.Date
     }
     Tulis ('=== Kalkulasi {0:dd/MM/yyyy} s/d {1:dd/MM/yyyy} ===' -f $tAwal, $tAkhir)

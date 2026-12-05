@@ -2,7 +2,7 @@
 #  impor_btr.ps1  -  Data Utama BTR-HARIAN & BTR (Att) -> web Daily_Bromo_Bwi
 #     impor_btr.ps1 [-Dari yyyy-MM-dd -Sampai yyyy-MM-dd] [-Download [-SemuaMesin]] [-UjiSaja]
 #                   [-Sumber telegram -Peminta "Nama" -Chat <id>]
-#  Tanpa tanggal: periode berjalan (tgl 21) s/d hari ini.
+#  Tanpa tanggal: periode berjalan (tgl 20) s/d hari ini.
 #  Alur: (opsional download mesin: BTR saja / semua) -> ambil_btr.ps1 (Jet 32-bit) baca 2026.MDB
 #        -> ekspor\btr_<waktu>\btr_*.tsv -> POST ke doPost web app (BTR_ApiImpor.gs) per departemen.
 #        Duplikat (NIK + Tgl/Waktu) dibuang di server, sama seperti tombol Import di web.
