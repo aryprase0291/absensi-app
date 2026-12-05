@@ -16,6 +16,8 @@
 //   bebas_semua                -> { bebas, karyawan }  master karyawan bebas absen mesin (admin)
 //   simpan_bebas  {bebas}      -> upsert + terapkan ulang ke db_absen (admin)
 //   hapus_bebas   {payroll}    -> hapus + kembalikan NF -> A (admin)
+//   simpan_sabtu  {sabtu}      -> upsert karyawan bebas absen Sabtu + terapkan ulang (admin)
+//   hapus_sabtu   {payroll}    -> hapus + kembalikan O buatan -> A (admin)
 //   simpan_harian {harian}     -> upsert karyawan harian (admin)
 //   hapus_harian  {payroll}    -> hapus karyawan harian (admin)
 // =====================================================================
@@ -162,7 +164,20 @@ Deno.serve(async (req) => {
           .eq("symbol", "NF").eq("nik", String(x.payroll));
         hariNf[String(x.payroll).toUpperCase()] = count || 0;
       }));
-      return jawab({ result: "success", bebas: b.data || [], karyawan: k.data || [], hariNf, harian: h.data || [] });
+      // Master bebas absen Sabtu. Ditoleransi bila migrasinya belum
+      // dijalankan, supaya halaman tetap terbuka.
+      const s = await db.from("karyawan_bebas_sabtu").select("*").order("nama");
+      const sabtu = s.error ? [] : (s.data || []);
+      const hariSabtu: Record<string, number> = {};
+      await Promise.all(sabtu.map(async (x) => {
+        const { count } = await db.from("db_absen").select("nik", { count: "exact", head: true })
+          .eq("bebas_sabtu", true).eq("nik", String(x.payroll));
+        hariSabtu[String(x.payroll).toUpperCase()] = count || 0;
+      }));
+      return jawab({
+        result: "success", bebas: b.data || [], karyawan: k.data || [], hariNf, harian: h.data || [],
+        sabtu, hariSabtu, sabtuBelumSiap: !!s.error,
+      });
     }
 
     if (aksi === "simpan_bebas") {
@@ -189,6 +204,35 @@ Deno.serve(async (req) => {
       const { error } = await db.from("karyawan_bebas_absen").delete().eq("payroll", payroll);
       if (error) throw error;
       const { data: hasil, error: e2 } = await db.rpc("terapkan_bebas_absen", { p_nik: payroll });
+      if (e2) throw e2;
+      return jawab({ result: "success", terapkan: hasil });
+    }
+
+    // --- MASTER KARYAWAN BEBAS ABSEN HARI SABTU ---------------------------
+    if (aksi === "simpan_sabtu") {
+      const x = body.sabtu || {};
+      const payroll = teks(x.payroll, 40).toUpperCase();
+      if (!payroll) return jawab({ result: "error", message: "Payroll wajib diisi." });
+      const tgl = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : null);
+      const mulai = tgl(x.mulai), selesai = tgl(x.selesai);
+      if (mulai && selesai && selesai < mulai) return jawab({ result: "error", message: "Tanggal selesai lebih awal dari tanggal mulai." });
+      const baris = {
+        payroll, nama: teks(x.nama, 120), mulai, selesai,
+        keterangan: teks(x.keterangan, 300), aktif: x.aktif !== false,
+        diperbarui_pada: new Date().toISOString(), diperbarui_oleh: oleh,
+      };
+      const { error } = await db.from("karyawan_bebas_sabtu").upsert(baris, { onConflict: "payroll" });
+      if (error) throw error;
+      const { data: hasil, error: e2 } = await db.rpc("terapkan_bebas_sabtu", { p_nik: payroll });
+      if (e2) throw e2;
+      return jawab({ result: "success", sabtu: baris, terapkan: hasil });
+    }
+
+    if (aksi === "hapus_sabtu") {
+      const payroll = teks(body.payroll, 40).toUpperCase();
+      const { error } = await db.from("karyawan_bebas_sabtu").delete().eq("payroll", payroll);
+      if (error) throw error;
+      const { data: hasil, error: e2 } = await db.rpc("terapkan_bebas_sabtu", { p_nik: payroll });
       if (e2) throw e2;
       return jawab({ result: "success", terapkan: hasil });
     }
